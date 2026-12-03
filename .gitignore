@@ -1,0 +1,4 @@
+# Indirme listesi ve ayarlar (cerez iceren gecici veriler olabilir)
+data/
+node_modules/
+*.hizli

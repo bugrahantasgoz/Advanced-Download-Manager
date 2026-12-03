@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hızlı İndir</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --text: #1b1f27; --muted: #6a7280; --line: #e2e5ea;
+    --accent: #1f6feb; --accent-soft: #dbe8ff; --ok: #1a8f4c; --err: #c62f3a; --track: #e9ecf1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151a; --card: #1b2028; --text: #e7eaf0; --muted: #94a0b2; --line: #2b323d;
+      --accent: #5b9bff; --accent-soft: #1d3050; --ok: #4cc27f; --err: #ff6b74; --track: #2a313c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 16px 60px; }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  #summary { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .spacer { flex: 1; }
+  button, input { font: inherit; color: inherit; }
+  button {
+    border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.link { border: 0; background: none; padding: 0; color: var(--accent); }
+  input[type=text], input[type=number] {
+    border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 7px 10px; min-width: 0;
+  }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  form.add { display: flex; gap: 8px; margin-bottom: 8px; }
+  form.add input { flex: 1; }
+  #msg { min-height: 20px; color: var(--err); margin-bottom: 8px; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+  summary { cursor: pointer; color: var(--muted); }
+  .settings { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; margin-top: 12px; }
+  .settings input[type=number] { width: 90px; }
+  .settings .hint { color: var(--muted); font-size: 12px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .acts { display: flex; gap: 6px; flex-shrink: 0; }
+  .acts button { padding: 4px 10px; font-size: 13px; }
+  .bar { position: relative; height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; margin: 10px 0 8px; }
+  .bar i { position: absolute; top: 0; bottom: 0; background: var(--accent); min-width: 1px; }
+  .item.done .bar i { background: var(--ok); }
+  .item.error .bar i, .item.paused .bar i { background: var(--muted); }
+  .bar.unknown { background: repeating-linear-gradient(90deg, var(--track) 0 12px, var(--accent-soft) 12px 24px); }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .meta .state { color: var(--text); }
+  .item.done .state { color: var(--ok); }
+  .item.error .state { color: var(--err); }
+  .empty { text-align: center; color: var(--muted); padding: 48px 16px; border: 1px dashed var(--line); border-radius: 8px; }
+  .off { background: var(--card); border: 1px solid var(--err); color: var(--err); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) {
+    .row { flex-wrap: wrap; }
+    .name { flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Hızlı İndir</h1>
+    <span id="summary"></span>
+    <span class="spacer"></span>
+    <button id="clear" class="link" type="button">Bitenleri listeden kaldır</button>
+  </header>
+
+  <div id="off" class="off" hidden>Uygulamaya ulaşılamıyor. Hızlı İndir kapalıysa <b>baslat.bat</b> ile yeniden açın.</div>
+
+  <form class="add" id="add">
+    <input type="text" id="url" placeholder="İndirme bağlantısını yapıştırın (https://...)" autocomplete="off" aria-label="İndirme bağlantısı">
+    <button class="primary" type="submit">İndir</button>
+  </form>
+  <div id="msg" role="status"></div>
+
+  <details>
+    <summary>Ayarlar</summary>
+    <form class="settings" id="settings">
+      <label for="dir">İndirme klasörü</label>
+      <input type="text" id="dir">
+      <label for="conns">Dosya başına bağlantı</label>
+      <div><input type="number" id="conns" min="1" max="32"> <span class="hint">1-32. Çoğu sunucu için 8 iyi bir değerdir.</span></div>
+      <label for="maxActive">Aynı anda indirme</label>
+      <div><input type="number" id="maxActive" min="1" max="10"></div>
+      <span></span>
+      <div><button class="primary" type="submit">Kaydet</button> <span class="hint" id="saved"></span></div>
+    </form>
+  </details>
+
+  <div id="list"></div>
+  <div id="empty" class="empty" hidden>Henüz indirme yok. Yukarıya bir bağlantı yapıştırın ya da Chrome'da bir dosya indirin.</div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const items = new Map();
+let configLoaded = false;
+
+function size(n) {
+  if (!(n >= 0)) return '?';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(n >= 100 ? 0 : 1) : n) + ' ' + u[i];
+}
+function eta(s) {
+  if (!isFinite(s) || s < 0) return '';
+  s = Math.round(s);
+  if (s < 60) return s + ' sn';
+  if (s < 3600) return Math.floor(s / 60) + ' dk ' + (s % 60) + ' sn';
+  return Math.floor(s / 3600) + ' sa ' + Math.floor((s % 3600) / 60) + ' dk';
+}
+const STATE = { queued: 'Sırada', downloading: 'İndiriliyor', paused: 'Duraklatıldı', done: 'Tamamlandı', error: 'Hata' };
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'İşlem başarısız');
+  return j;
+}
+function say(text) { $('msg').textContent = text || ''; }
+
+function build(t) {
+  const el = document.createElement('div');
+  el.innerHTML =
+    '<div class="row"><div class="name"></div><div class="acts"></div></div>' +
+    '<div class="bar"></div><div class="meta"></div>';
+  el.dataset.id = t.id;
+  return el;
+}
+function actions(t) {
+  const a = [];
+  if (t.status === 'downloading' || t.status === 'queued') a.push(['pause', 'Duraklat']);
+  if (t.status === 'paused') a.push(['resume', 'Sürdür']);
+  if (t.status === 'error') a.push(['resume', 'Yeniden dene']);
+  if (t.status === 'done') a.push(['open', 'Aç']);
+  a.push(['folder', 'Klasör']);
+  a.push(['remove', t.status === 'done' ? 'Kaldır' : 'İptal']);
+  return a;
+}
+function update(el, t) {
+  el.className = 'item ' + t.status;
+  const name = el.querySelector('.name');
+  if (name.textContent !== t.name) { name.textContent = t.name; name.title = t.name + '\n' + t.url; }
+
+  const acts = el.querySelector('.acts');
+  const want = actions(t);
+  const key = want.map((x) => x[0] + x[1]).join('|');
+  if (acts.dataset.key !== key) {
+    acts.dataset.key = key;
+    acts.textContent = '';
+    for (const [act, label] of want) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = label; b.dataset.act = act;
+      acts.appendChild(b);
+    }
+  }
+
+  const bar = el.querySelector('.bar');
+  bar.classList.toggle('unknown', t.total <= 0 && t.status === 'downloading');
+  while (bar.children.length > t.segs.length) bar.lastChild.remove();
+  while (bar.children.length < t.segs.length) bar.appendChild(document.createElement('i'));
+  t.segs.forEach((s, i) => {
+    bar.children[i].style.left = (s[0] * 100) + '%';
+    bar.children[i].style.width = (s[1] * 100) + '%';
+  });
+
+  const parts = [];
+  const pct = t.total > 0 ? Math.floor((t.downloaded / t.total) * 100) : null;
+  parts.push(['state', STATE[t.status] || t.status]);
+  if (t.status === 'done') parts.push(['', size(t.total)]);
+  else parts.push(['', size(t.downloaded) + ' / ' + size(t.total) + (pct !== null ? ' (%' + pct + ')' : '')]);
+  if (t.status === 'downloading') {
+    parts.push(['', size(t.speed) + '/sn']);
+    if (t.total > 0 && t.speed > 0) parts.push(['', 'kalan ' + eta((t.total - t.downloaded) / t.speed)]);
+    parts.push(['', t.conns + ' bağlantı']);
+    if (!t.resumable) parts.push(['', 'sunucu parçalı indirmeyi desteklemiyor']);
+    if (t.note) parts.push(['', t.note]);
+  }
+  if (t.status === 'error' && t.error) parts.push(['', t.error]);
+  const meta = el.querySelector('.meta');
+  while (meta.children.length > parts.length) meta.lastChild.remove();
+  while (meta.children.length < parts.length) meta.appendChild(document.createElement('span'));
+  parts.forEach((p, i) => {
+    const s = meta.children[i];
+    if (s.className !== p[0]) s.className = p[0];
+    if (s.textContent !== p[1]) s.textContent = p[1];
+  });
+}
+
+function render(data) {
+  const list = $('list');
+  const seen = new Set();
+  data.tasks.forEach((t, i) => {
+    seen.add(t.id);
+    let el = items.get(t.id);
+    if (!el) { el = build(t); items.set(t.id, el); }
+    if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+    update(el, t);
+  });
+  for (const [id, el] of items) if (!seen.has(id)) { el.remove(); items.delete(id); }
+  $('empty').hidden = data.tasks.length > 0;
+
+  const live = data.tasks.filter((t) => t.status === 'downloading');
+  const speed = live.reduce((a, t) => a + t.speed, 0);
+  $('summary').textContent = live.length ? live.length + ' indirme · ' + size(speed) + '/sn' : '';
+  document.title = live.length ? size(speed) + '/sn - Hızlı İndir' : 'Hızlı İndir';
+
+  if (!configLoaded) {
+    configLoaded = true;
+    $('dir').value = data.config.dir;
+    $('conns').value = data.config.conns;
+    $('maxActive').value = data.config.maxActive;
+  }
+}
+
+async function refresh() {
+  try {
+    render(await api('/api/list'));
+    $('off').hidden = true;
+  } catch {
+    $('off').hidden = false;
+  }
+}
+
+$('list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const id = b.closest('.item').dataset.id;
+  try { say(''); await api('/api/action', { id, action: b.dataset.act }); } catch (err) { say(err.message); }
+  refresh();
+});
+$('add').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const url = $('url').value.trim();
+  if (!url) return;
+  say('');
+  try { await api('/api/add', { url }); $('url').value = ''; } catch (err) { say(err.message); }
+  refresh();
+});
+$('settings').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api('/api/config', { dir: $('dir').value, conns: $('conns').value, maxActive: $('maxActive').value });
+    $('dir').value = r.config.dir; $('conns').value = r.config.conns; $('maxActive').value = r.config.maxActive;
+    $('saved').textContent = 'Kaydedildi';
+    setTimeout(() => { $('saved').textContent = ''; }, 2000);
+  } catch (err) { $('saved').textContent = err.message; }
+});
+$('clear').addEventListener('click', async () => { try { await api('/api/clear', {}); } catch {} refresh(); });
+
+refresh();
+setInterval(refresh, 700);
+</script>
+</body>
+</html>

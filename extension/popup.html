@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 260px; margin: 0; padding: 14px; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #1b1f27; background: #fff; }
+  @media (prefers-color-scheme: dark) { body { color: #e7eaf0; background: #1b2028; } input { background: #12151a; color: inherit; border-color: #2b323d; } }
+  h1 { font-size: 15px; margin: 0 0 10px; }
+  #status { margin-bottom: 12px; }
+  .ok { color: #1a8f4c; } .bad { color: #c62f3a; }
+  label { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  input[type=number] { width: 64px; padding: 3px 6px; border: 1px solid #ccd1d9; border-radius: 4px; font: inherit; }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+  <h1>Hızlı İndir</h1>
+  <div id="status">Denetleniyor...</div>
+  <label><input type="checkbox" id="enabled"> İndirmeleri uygulamaya aktar</label>
+  <label>En küçük dosya <input type="number" id="minSizeMB" min="0" step="1"> MB</label>
+  <a href="http://127.0.0.1:17890" target="_blank" rel="noopener">İndirme panelini aç</a>
+  <script src="popup.js"></script>
+</body>
+</html>
