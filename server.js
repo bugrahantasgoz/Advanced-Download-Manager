@@ -30,8 +30,66 @@ function log(...a) {
   try { console.log(...a); } catch { /* penceresiz çalışırken konsol yok */ }
 }
 
+// ---- Uygulama penceresi ----
+// Panel, tarayıcı sekmesi yerine kendi penceresinde açılır (adres çubuğu ve sekme yok, görev
+// çubuğunda ayrı durur). Pencereyi Windows'la gelen Edge'in "uygulama modu" çizer; Edge yoksa Chrome.
+const WINDOW_MODE = IS_EXE || process.argv.includes('--window');
+let lastUi = 0; // panel en son ne zaman veri istedi (pencere açık mı anlamak için)
+let lastLaunch = 0;
+
+function findBrowser() {
+  const roots = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
+  const names = ['Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe'];
+  for (const n of names) {
+    for (const r of roots) {
+      const p = path.join(r, n);
+      if (fs.existsSync(p)) return p;
+    }
+  }
+  return null;
+}
+
+// Açık pencereyi öne getir (simge durumundaysa geri yükle).
+function activateWindow() {
+  const script = `
+Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(System.IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h);'
+Get-Process msedge, chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*Hızlı İndir' } | ForEach-Object {
+  if ([W.U]::IsIconic($_.MainWindowHandle)) { [void][W.U]::ShowWindowAsync($_.MainWindowHandle, 9) }
+  [void][W.U]::SetForegroundWindow($_.MainWindowHandle)
+}`;
+  try {
+    spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden',
+      '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { windowsHide: true, stdio: 'ignore' }).on('error', () => {});
+  } catch { /* öne getirilemedi */ }
+}
+
 function openPanel() {
-  if (process.platform === 'win32') execFile('explorer.exe', [ORIGIN], () => {});
+  if (process.platform !== 'win32') return;
+  const now = Date.now();
+  if (now - lastUi < 2500) return activateWindow();
+  if (now - lastLaunch < 5000) return; // pencere açılıyor
+  lastLaunch = now;
+  const browser = WINDOW_MODE ? findBrowser() : null;
+  if (!browser) return void execFile('explorer.exe', [ORIGIN], () => {});
+  launchWindow(browser, 0);
+}
+
+function launchWindow(browser, attempt) {
+  lastLaunch = Date.now();
+  try {
+    spawn(browser, [
+      '--app=' + ORIGIN, '--user-data-dir=' + path.join(HOME, 'window'), '--window-size=980,720',
+      '--no-first-run', '--no-default-browser-check',
+    ], { detached: true, stdio: 'ignore' }).on('error', () => execFile('explorer.exe', [ORIGIN], () => {})).unref();
+  } catch {
+    return void execFile('explorer.exe', [ORIGIN], () => {});
+  }
+  // İlk kullanımda Edge profilini oluşturup pencere açmadan kapanabiliyor: pencere gelmediyse yeniden dene.
+  setTimeout(() => {
+    if (Date.now() - lastUi < 4000) return;
+    if (attempt < 1) launchWindow(browser, attempt + 1);
+    else execFile('explorer.exe', [ORIGIN], () => {});
+  }, 12000);
 }
 
 // Exe içine gömülü eklenti dosyalarını Chrome'un yükleyebileceği bir klasöre çıkar.
@@ -99,14 +157,26 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       return res.end(panelHtml());
     }
+    if (req.method === 'GET' && url.pathname === '/icon.ico' && IS_EXE) {
+      res.writeHead(200, { 'content-type': 'image/x-icon', 'cache-control': 'max-age=86400' });
+      return res.end(Buffer.from(sea.getAsset('ui/icon.ico')));
+    }
     if (req.method === 'GET' && url.pathname === '/api/ping') return send(res, 200, { ok: true, app: 'hizli-indir' });
-    if (req.method === 'GET' && url.pathname === '/api/list') return send(res, 200, { ok: true, extDir: EXT_DIR, ...mgr.list() });
+    if (req.method === 'GET' && url.pathname === '/api/list') {
+      if (url.searchParams.has('ui')) lastUi = Date.now();
+      return send(res, 200, { ok: true, extDir: EXT_DIR, panelOpen: Date.now() - lastUi < 2500, ...mgr.list() });
+    }
 
     if (req.method === 'POST') {
       const body = await readJson(req);
       if (url.pathname === '/api/hello') return send(res, 200, { ok: true });
+      if (url.pathname === '/api/show') {
+        openPanel();
+        return send(res, 200, { ok: true });
+      }
       if (url.pathname === '/api/add') {
         const t = await mgr.add(body);
+        if (body.fromBrowser) openPanel(); // Chrome'dan gelen indirmede pencereyi öne getir
         return send(res, 200, { ok: true, task: t.snapshot() });
       }
       if (url.pathname === '/api/action') {
@@ -156,9 +226,13 @@ $g.DrawLine($pen, 16, 7, 16, 20); $g.DrawLine($pen, 10, 14, 16, 20); $g.DrawLine
 $ni = New-Object System.Windows.Forms.NotifyIcon
 $ni.Icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
 $ni.Text = 'Hızlı İndir'
+function Show-Panel {
+  try { Invoke-RestMethod -Uri ($url + '/api/show') -Method Post -ContentType 'application/json' -Body '{}' | Out-Null }
+  catch { Start-Process $url }
+}
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
-$open = $menu.Items.Add('Paneli aç')
-$open.add_Click({ Start-Process $url })
+$open = $menu.Items.Add('Hızlı İndir''i aç')
+$open.add_Click({ Show-Panel })
 $auto = $menu.Items.Add('Windows açılışında başlat')
 $auto.CheckOnClick = $true
 $auto.Checked = [bool](Get-ItemProperty -Path $runKey -Name 'HizliIndir' -ErrorAction SilentlyContinue)
@@ -170,9 +244,9 @@ $auto.add_Click({
 $quit = $menu.Items.Add('Çıkış')
 $quit.add_Click({ $ni.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 $ni.ContextMenuStrip = $menu
-$ni.add_DoubleClick({ Start-Process $url })
+$ni.add_MouseClick({ if ($_.Button -eq 'Left') { Show-Panel } })
 $ni.Visible = $true
-if ($first) { $ni.ShowBalloonTip(5000, 'Hızlı İndir', 'Arka planda çalışıyor. Panel ve çıkış için bu simgeye sağ tıklayın.', 'Info') }
+if ($first) { $ni.ShowBalloonTip(5000, 'Hızlı İndir', 'Pencereyi kapatsanız da arka planda çalışır. Açmak için bu simgeye tıklayın, çıkmak için sağ tıklayın.', 'Info') }
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 2000
 $timer.add_Tick({ if (-not (Get-Process -Id $ppid -ErrorAction SilentlyContinue)) { $ni.Visible = $false; [System.Windows.Forms.Application]::Exit() } })
@@ -195,8 +269,13 @@ $ni.Dispose()
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE') {
     log('Hızlı İndir zaten çalışıyor.');
-    if (OPEN) openPanel();
-    setTimeout(() => process.exit(0), 300);
+    // Çalışan kopyadan penceresini göstermesini iste, sonra çık.
+    if (OPEN) {
+      const r = http.request(ORIGIN + '/api/show', { method: 'POST', headers: { 'content-type': 'application/json' } }, (x) => x.resume());
+      r.on('error', () => {});
+      r.end('{}');
+    }
+    setTimeout(() => process.exit(0), 1500);
   } else {
     log(e);
     process.exit(1);

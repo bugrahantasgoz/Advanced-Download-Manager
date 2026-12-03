@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hızlı İndir</title>
+<link rel="icon" href="/icon.ico">
 <style>
   :root {
     --bg: #f4f5f7; --card: #ffffff; --text: #1b1f27; --muted: #6a7280; --line: #e2e5ea;
@@ -249,7 +250,7 @@ function render(data) {
 
 async function refresh() {
   try {
-    render(await api('/api/list'));
+    render(await api('/api/list?ui=1'));
     $('off').hidden = true;
   } catch {
     $('off').hidden = false;
