@@ -49,8 +49,33 @@ async function takeOver(item) {
 
   try { await chrome.downloads.cancel(item.id); } catch { /* zaten bitmiş olabilir */ }
   try { await chrome.downloads.erase({ id: item.id }); } catch { /* önemli değil */ }
+  showPanel();
   return true;
 }
+
+// İndirme uygulamaya geçince paneli öne getir (ayarlardan kapatılabilir).
+async function showPanel() {
+  try {
+    const s = await chrome.storage.local.get({ openPanel: true });
+    if (s.openPanel === false) return;
+    const tabs = (await chrome.tabs.query({})).filter((t) => (t.url || '').startsWith(APP));
+    if (tabs.length) {
+      await chrome.tabs.update(tabs[0].id, { active: true });
+      await chrome.windows.update(tabs[0].windowId, { focused: true });
+    } else {
+      await chrome.tabs.create({ url: APP });
+    }
+  } catch { /* panel açılamadıysa indirme yine de sürer */ }
+}
+
+// Uygulamaya "eklenti kurulu" bilgisini ver (paneldeki kurulum kutusu kapanır).
+function hello() {
+  fetch(APP + '/api/hello', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(3000),
+  }).catch(() => {});
+}
+chrome.runtime.onStartup.addListener(hello);
+hello();
 
 chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   takeOver(item)

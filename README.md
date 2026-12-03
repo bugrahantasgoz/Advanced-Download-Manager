@@ -2,7 +2,16 @@
 
 Chrome indirmelerini devralıp dosyayı aynı anda birden çok bağlantıyla indiren, kopan bağlantıda kaldığı yerden süren indirme yöneticisi. Windows + Node.js ile çalışır, ek paket gerektirmez.
 
-## Kurulum
+## Exe olarak (önerilen)
+
+`node build.js` komutu `dist/HizliIndir.exe` dosyasını üretir (Node gömülüdür, başka bir şey kurmak gerekmez).
+
+- Çift tıklayınca penceresiz, arka planda çalışır; saat yanındaki bildirim alanına bir simge koyar.
+- Simgeye sağ tık: **Paneli aç**, **Windows açılışında başlat**, **Çıkış**.
+- İlk açılışta panelde eklenti kurulum kutusu çıkar; eklenti dosyaları `%LOCALAPPDATA%\HizliIndir\extension` klasörüne çıkarılır.
+- Ayarlar ve indirme listesi `%LOCALAPPDATA%\HizliIndir\data` içinde tutulur.
+
+## Kaynaktan çalıştırma
 
 1. [Node.js](https://nodejs.org) kurulu olmalı.
 2. `baslat.bat` dosyasına çift tıklayın. Panel tarayıcıda açılır: http://127.0.0.1:17890
@@ -29,3 +38,4 @@ Chrome indirmelerini devralıp dosyayı aynı anda birden çok bağlantıyla ind
 - `downloader.js` — indirme motoru
 - `ui/index.html` — panel
 - `extension/` — Chrome eklentisi
+- `build.js` — exe üretir

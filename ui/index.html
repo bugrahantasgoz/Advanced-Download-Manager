@@ -57,6 +57,13 @@
   .item.error .state { color: var(--err); }
   .empty { text-align: center; color: var(--muted); padding: 48px 16px; border: 1px dashed var(--line); border-radius: 8px; }
   .off { background: var(--card); border: 1px solid var(--err); color: var(--err); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+  .setup { background: var(--card); border: 1px solid var(--accent); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+  .setup p { margin: 6px 0; color: var(--muted); }
+  .setup ol { margin: 8px 0; padding-left: 20px; }
+  .setup li { margin-bottom: 10px; }
+  .setup .path { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .setup code { background: var(--track); padding: 4px 8px; border-radius: 4px; overflow-wrap: anywhere; font-size: 12px; }
+  .hint { color: var(--muted); font-size: 12px; }
   [hidden] { display: none !important; }
   @media (max-width: 560px) {
     .row { flex-wrap: wrap; }
@@ -74,6 +81,20 @@
   </header>
 
   <div id="off" class="off" hidden>Uygulamaya ulaşılamıyor. Hızlı İndir kapalıysa <b>baslat.bat</b> ile yeniden açın.</div>
+
+  <div id="setup" class="setup" hidden>
+    <b>Son adım: Chrome eklentisini kurun</b>
+    <p>Chrome'daki indirmelerin buraya kendiliğinden gelmesi için eklenti bir kez elle yüklenir.</p>
+    <ol>
+      <li><button type="button" class="primary" id="setupOpen">Eklenti sayfasını ve klasörünü aç</button></li>
+      <li>Chrome'da açılan sayfanın sağ üstündeki <b>Geliştirici modu</b> anahtarını açın.</li>
+      <li>Sol üstte beliren <b>Paketlenmemiş öğe yükle</b> düğmesine basın ve şu klasörü seçin:
+        <div class="path"><code id="extDir"></code> <button type="button" id="copyDir">Kopyala</button></div>
+        <span class="hint">Açılan pencerede klasör yolunu üstteki adres çubuğuna yapıştırıp Enter'a, sonra <b>Klasör Seç</b>'e basabilirsiniz.</span>
+      </li>
+    </ol>
+    <span class="hint">Eklenti bağlanınca bu kutu kendiliğinden kaybolur.</span>
+  </div>
 
   <form class="add" id="add">
     <input type="text" id="url" placeholder="İndirme bağlantısını yapıştırın (https://...)" autocomplete="off" aria-label="İndirme bağlantısı">
@@ -210,6 +231,8 @@ function render(data) {
   });
   for (const [id, el] of items) if (!seen.has(id)) { el.remove(); items.delete(id); }
   $('empty').hidden = data.tasks.length > 0;
+  $('setup').hidden = Boolean(data.config.extSeen);
+  if ($('extDir').textContent !== data.extDir) $('extDir').textContent = data.extDir;
 
   const live = data.tasks.filter((t) => t.status === 'downloading');
   const speed = live.reduce((a, t) => a + t.speed, 0);
@@ -256,6 +279,11 @@ $('settings').addEventListener('submit', async (e) => {
     $('saved').textContent = 'Kaydedildi';
     setTimeout(() => { $('saved').textContent = ''; }, 2000);
   } catch (err) { $('saved').textContent = err.message; }
+});
+$('setupOpen').addEventListener('click', async () => { try { await api('/api/setup', {}); } catch (err) { say(err.message); } });
+$('copyDir').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('extDir').textContent); $('copyDir').textContent = 'Kopyalandı'; } catch { say('Kopyalanamadı; yolu elle seçip kopyalayın.'); }
+  setTimeout(() => { $('copyDir').textContent = 'Kopyala'; }, 2000);
 });
 $('clear').addEventListener('click', async () => { try { await api('/api/clear', {}); } catch {} refresh(); });
 
