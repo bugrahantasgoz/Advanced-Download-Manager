@@ -4,7 +4,7 @@ Chrome indirmelerini devralıp dosyayı aynı anda birden çok bağlantıyla ind
 
 ## İndir ve kur
 
-**[HizliIndir-Kurulum.exe](https://github.com/bugrahantasgoz/Advanced-Download-Manager/raw/main/HizliIndir-Kurulum.exe)** dosyasını indirip çalıştırın (39 MB, Windows 10/11, başka bir şey kurmak gerekmez).
+**[HizliIndir-Kurulum.exe](https://github.com/bugrahantasgoz/Advanced-Download-Manager/releases/latest/download/HizliIndir-Kurulum.exe)** dosyasını indirip çalıştırın (39 MB, Windows 10/11, başka bir şey kurmak gerekmez).
 
 - Kurulum sihirbazı klasörü, masaüstü kısayolunu ve Windows açılışında başlatmayı sorar. Yönetici izni gerekmez.
 - Dosya imzalı değildir; Windows "bilinmeyen yayımcı" uyarısı gösterirse **Ek bilgi > Yine de çalıştır** deyin.
@@ -50,4 +50,4 @@ Chrome indirmelerini devralıp dosyayı aynı anda birden çok bağlantıyla ind
 - `extension/` — Chrome eklentisi
 - `build.js` — exe'yi ve kurulum dosyasını üretir
 - `installer/` — kurulum sihirbazı ve kaldırma programı (C#)
-- `HizliIndir-Kurulum.exe` — hazır kurulum dosyası
+- Hazır kurulum dosyası [Releases](https://github.com/bugrahantasgoz/Advanced-Download-Manager/releases) sayfasındadır
